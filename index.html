@@ -1,0 +1,70 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Serverless Chat — Project Visualisation</title>
+<style>
+:root{color-scheme:light;--ink:#17233b;--muted:#52637a;--line:#d7e0ec;--bg:#f4f7fb;--blue:#1d4ed8;--orange:#ea580c;--green:#15803d;--purple:#7c3aed}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+header{background:#0f2040;color:#fff;padding:34px 18px}header h1{margin:0;font-size:36px}header p{color:#cbd8ec;max-width:760px;line-height:1.55}
+.wrap{max-width:1060px;margin:auto;padding:0 16px 40px}section{background:#fff;border:1px solid var(--line);border-radius:16px;padding:22px;margin-top:20px}
+h2{margin-top:0}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
+.card{border:1px solid var(--line);border-radius:14px;padding:16px;background:#fbfdff}.card b{font-size:17px}.card p{color:var(--muted);line-height:1.5}
+.tag{display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:800;background:#eff6ff;color:var(--blue)}
+.flow{display:flex;flex-wrap:wrap;align-items:stretch;gap:10px;margin:16px 0}
+.box{flex:1 1 150px;border:2px solid var(--blue);border-radius:14px;padding:14px;text-align:center;background:#eff6ff}
+.box.orange{border-color:var(--orange);background:#fff7ed}.box.green{border-color:var(--green);background:#f0fdf4}.box.purple{border-color:var(--purple);background:#f5f3ff}
+.box b{display:block;margin-bottom:6px}.box small{color:var(--muted);line-height:1.4;display:block}
+.arrow{align-self:center;font-size:24px;color:var(--muted)}
+ol.steps{line-height:1.9}table{width:100%;border-collapse:collapse}th,td{border:1px solid var(--line);padding:10px;text-align:left;vertical-align:top}th{background:#eff6ff}
+.btn{display:inline-block;background:var(--blue);color:#fff;text-decoration:none;font-weight:700;padding:11px 16px;border-radius:10px;margin-right:8px}
+.note{background:#fffbeb;border:1px solid #fde68a;border-radius:12px;padding:14px;color:#92400e;line-height:1.55}
+footer{text-align:center;color:var(--muted);padding:26px}
+@media(max-width:640px){.arrow{transform:rotate(90deg);width:100%;text-align:center}}
+</style></head><body>
+<header><div class="wrap"><span class="tag">AWS SERVERLESS PROJECT</span><h1>Serverless Chat</h1>
+<p>A real-time multi-user chat application built without managing any server — hosted on AWS Amplify, connected through API Gateway WebSocket, processed by Lambda, with connections stored in DynamoDB.</p>
+<p><a class="btn" href="https://serverless-hat-web-app.amplify.app">Open live chat app</a><a class="btn" href="https://github.com/Parth-Deshmukh-2004/serverless-hat-web-app">GitHub repo</a></p></div></header>
+<main class="wrap">
+<section><h2>1. Project overview</h2>
+<p>Multiple people open one link, enter a name, click Connect, and chat live. Every browser keeps an open WebSocket connection to AWS. When one person sends a message, Lambda broadcasts it to every other connected person instantly. The frontend is deployed automatically from GitHub to Amplify on every push — a small CI/CD pipeline.</p>
+<div class="grid">
+<div class="card"><b>Problem</b><p>Normal HTTP request-response cannot push messages instantly. Chat needs a persistent two-way connection.</p></div>
+<div class="card"><b>Solution</b><p>WebSocket API + Lambda + DynamoDB connection registry. No EC2 server running 24×7.</p></div>
+<div class="card"><b>Result</b><p>Live multi-user chat link, near-zero cost at small scale, auto-deploy on git push.</p></div>
+</div></section>
+
+<section><h2>2. AWS platforms used — and why</h2>
+<table><tr><th>Service</th><th>Role in project</th><th>Why this service</th></tr>
+<tr><td><b>AWS Amplify Hosting</b></td><td>Hosts the chat web page, gives public HTTPS link</td><td>GitHub-connected CI/CD: every push auto-builds and deploys. Free tier covers small apps.</td></tr>
+<tr><td><b>API Gateway (WebSocket)</b></td><td>Keeps live two-way connection with each browser; routes $connect, $disconnect, sendmessage</td><td>Managed WebSocket at scale — no server to maintain, pay per message + connection minute.</td></tr>
+<tr><td><b>AWS Lambda</b></td><td>Connect, Disconnect, SendMessage and Default handlers (Node.js 20)</td><td>Runs only when an event happens. No idle server cost, scales automatically.</td></tr>
+<tr><td><b>DynamoDB</b></td><td>Stores connection IDs of everyone currently online</td><td>Fast key-value lookup for broadcast list; on-demand billing, no capacity planning.</td></tr>
+<tr><td><b>CloudFormation</b></td><td>YAML template (starter.yaml) defining table, Lambdas and IAM roles</td><td>Infrastructure as Code — whole backend reproducible from one file.</td></tr>
+<tr><td><b>IAM</b></td><td>Least-privilege roles for each Lambda</td><td>Each function gets only the DynamoDB/API permissions it needs.</td></tr>
+<tr><td><b>GitHub</b></td><td>Source code + trigger for Amplify deployment</td><td>Version control and the CI/CD trigger in one place.</td></tr>
+</table></section>
+
+<section><h2>3. Workflow — how a message travels</h2>
+<div class="flow">
+<div class="box"><b>Browser A</b><small>User types message, clicks Send</small></div><div class="arrow">→</div>
+<div class="box orange"><b>API Gateway</b><small>sendmessage route receives JSON</small></div><div class="arrow">→</div>
+<div class="box purple"><b>Lambda</b><small>SendMessage handler runs</small></div><div class="arrow">→</div>
+<div class="box green"><b>DynamoDB</b><small>Reads all connection IDs</small></div><div class="arrow">→</div>
+<div class="box"><b>Browsers B, C…</b><small>Message pushed instantly to everyone except sender</small></div>
+</div>
+<ol class="steps">
+<li><b>Connect:</b> browser opens WebSocket → $connect route → Lambda saves connection ID in DynamoDB.</li>
+<li><b>Send:</b> browser sends <code>{"action":"sendmessage","message":"Parth: hello"}</code>.</li>
+<li><b>Broadcast:</b> Lambda scans connection IDs and posts the message to each one except the sender (sender sees own message locally in the UI).</li>
+<li><b>Disconnect:</b> tab closes → $disconnect route → Lambda deletes the connection ID.</li>
+<li><b>Deploy:</b> git push to GitHub → Amplify rebuilds and publishes the frontend automatically.</li>
+</ol>
+<p class="note"><b>Debugging lesson from this project:</b> first Amplify deploy failed because Amplify ran <code>npm install</code> on a plain HTML app with no package.json. Fix: install/build commands set to echo, output directory <code>./</code> — static site, no build needed.</p>
+</section>
+
+<section><h2>4. Cost</h2>
+<p>Near zero at demo scale: Amplify free tier (1,000 build minutes, 5 GB storage, 15 GB transfer), API Gateway free tier (1M messages, 750k connection-minutes), Lambda and DynamoDB free-tier level usage. No EC2/RDS running 24×7, so no fixed hourly bill.</p></section>
+
+<section><h2>5. Conclusion</h2>
+<p>This project proves a complete serverless architecture end to end: static frontend with CI/CD, real-time WebSocket API, event-driven compute, NoSQL connection storage, and infrastructure defined in YAML. It scales from two friends testing to many simultaneous users without changing the design — AWS manages the scaling. Next improvements: user login with Cognito, chat rooms, message history, and typing indicators.</p></section>
+</main>
+<footer>Built by Parth Deshmukh · Amplify + API Gateway WebSocket + Lambda + DynamoDB + CloudFormation</footer>
+</body></html>
